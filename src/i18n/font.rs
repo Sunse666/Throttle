@@ -9,9 +9,16 @@
 //! language then never has to touch the fonts, and an English UI still shows
 //! Chinese process paths (`C:\用户\...`) instead of boxes.
 //!
-//! The file is Noto Sans SC, subset to GB2312 plus ASCII and the usual
-//! punctuation: 1.4 MB instead of 8 MB. See `assets/fonts/OFL.txt` for its
-//! licence.
+//! The file is Noto Sans SC, subset to GB2312 (the 6763 ideographs **and** its
+//! symbol area), ASCII and the general punctuation the interface uses: 1.5 MB
+//! instead of 8 MB. See `assets/fonts/OFL.txt` for its licence.
+//!
+//! The symbol area matters more than it looks. A first attempt subset only the
+//! ideographs (`U+4E00` upwards) and every fullwidth comma, colon and
+//! semicolon in the Chinese sentences came out as a tofu box, because those
+//! live at `U+FF00` and GB2312 puts them in its 0xA1-0xA9 block. The test
+//! below walks the whole string table, so the next subset cannot lose them
+//! quietly.
 
 use std::sync::Arc;
 
@@ -77,6 +84,7 @@ pub fn install(ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{Lang, Tr};
 
     /// The face really is in the bytes: an OpenType font with CFF outlines
     /// starts with "OTTO".
@@ -237,5 +245,64 @@ mod tests {
         let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
         output.textures_delta.clear();
         assert!((width(&ctx, FontFamily::Proportional, PROBE) - 20.0 * 4.0).abs() < 0.5);
+    }
+
+    /// Every character the table actually uses must be in the face.
+    ///
+    /// The first subset silently dropped the GB2312 symbol area (U+3000 to
+    /// U+FF5E): those are the fullwidth comma, colon and semicolon the Chinese
+    /// sentences are full of, so the interface rendered them as tofu boxes.
+    /// Latin punctuation looked fine, which is why it went unnoticed.
+    ///
+    /// This checks the table rather than a sample, so a character added to a
+    /// translation later cannot slip through the same way.
+    #[test]
+    fn every_character_in_the_table_is_in_the_face() {
+        let ctx = context(false);
+        let font = egui::FontId::new(20.0, FontFamily::Proportional);
+
+        let mut checked = 0;
+        for &key in Tr::ALL {
+            for lang in Lang::ALL {
+                let text = key.text_in(lang);
+                let missing: String = text
+                    .chars()
+                    .filter(|c| *c != '{' && *c != '}' && !c.is_whitespace())
+                    .filter(|c| !ctx.fonts_mut(|f| f.has_glyph(&font, *c)))
+                    .collect();
+                assert!(
+                    missing.is_empty(),
+                    "{} has characters the font cannot draw in {}: {missing:?}",
+                    key.key(),
+                    lang.id()
+                );
+                checked += text.chars().count();
+            }
+        }
+        assert!(checked > 2000, "only {checked} characters checked");
+    }
+
+    /// The punctuation the Chinese sentences rely on, spelled out.
+    ///
+    /// `has_glyph` is not usable for this on the default fonts (it reports a
+    /// missing face whenever the character resolves to the replacement glyph),
+    /// but on a context where the CJK face is present and covers the character
+    /// it is accurate, so this pins the ones that were missing.
+    #[test]
+    fn chinese_punctuation_is_in_the_face() {
+        let ctx = context(false);
+        let font = egui::FontId::new(20.0, FontFamily::Proportional);
+        // Fullwidth forms: comma, full stop, colon, semicolon, the brackets a
+        // Chinese sentence is punctuated with.
+        for c in [
+            '\u{FF0C}', '\u{3002}', '\u{FF1A}', '\u{FF1B}', '\u{FF08}', '\u{FF09}', '\u{FF1F}',
+            '\u{FF01}', '\u{3001}', '\u{2026}', '\u{00B7}', '\u{2014}',
+        ] {
+            assert!(
+                ctx.fonts_mut(|f| f.has_glyph(&font, c)),
+                "the face cannot draw U+{:04X}",
+                c as u32
+            );
+        }
     }
 }
