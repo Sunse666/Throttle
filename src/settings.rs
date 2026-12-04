@@ -273,6 +273,23 @@ mod tests {
         assert_eq!(restored.bg, palette.bg);
     }
 
+    /// A settings file from before the interface could be translated has no
+    /// `language`, and must follow Windows rather than pinning English.
+    #[test]
+    fn missing_language_follows_the_system() {
+        let back: Settings = serde_json::from_str(r#"{"theme": "nord"}"#).unwrap();
+        assert_eq!(back.appearance.language, "system");
+        assert!(!back.appearance.language_is_explicit());
+    }
+
+    #[test]
+    fn a_chosen_language_is_explicit() {
+        let back: Settings =
+            serde_json::from_str(r#"{"appearance": {"language": "zh-CN"}}"#).unwrap();
+        assert_eq!(back.appearance.language, "zh-CN");
+        assert!(back.appearance.language_is_explicit());
+    }
+
     #[test]
     fn view_defaults_show_everything() {
         let v = View::default();

@@ -22,6 +22,8 @@
 use std::os::windows::process::CommandExt;
 use std::time::{Duration, Instant};
 
+use crate::i18n::{Lang, Tr, trf};
+
 /// Samples in a row at or above the threshold before the watch is armed.
 pub const ARM_SAMPLES: u32 = 10;
 
@@ -44,28 +46,41 @@ impl Transfer {
     pub const ALL: [Transfer; 3] = [Transfer::Download, Transfer::Upload, Transfer::Both];
 
     pub fn label(self) -> &'static str {
+        self.label_in(Lang::current())
+    }
+
+    /// [`Self::label`] in an explicit language.
+    pub fn label_in(self, lang: Lang) -> &'static str {
         match self {
-            Transfer::Download => "Download",
-            Transfer::Upload => "Upload",
-            Transfer::Both => "Download and upload",
+            Transfer::Download => Tr::TrDownload.text_in(lang),
+            Transfer::Upload => Tr::TrUpload.text_in(lang),
+            Transfer::Both => Tr::TrBoth.text_in(lang),
         }
     }
 
     /// "the download", as in "waiting for the download to start".
-    pub fn noun(self) -> &'static str {
+    ///
+    /// Only the status line uses it, and that renders in a language picked per
+    /// call, so there is no current-language shorthand.
+    pub fn noun_in(self, lang: Lang) -> &'static str {
         match self {
-            Transfer::Download => "download",
-            Transfer::Upload => "upload",
-            Transfer::Both => "transfer",
+            Transfer::Download => Tr::NounDownload.text_in(lang),
+            Transfer::Upload => Tr::NounUpload.text_in(lang),
+            Transfer::Both => Tr::NounTransfer.text_in(lang),
         }
     }
 
     /// "downloading", as in "finishes downloading".
     pub fn gerund(self) -> &'static str {
+        self.gerund_in(Lang::current())
+    }
+
+    /// [`Self::gerund`] in an explicit language.
+    pub fn gerund_in(self, lang: Lang) -> &'static str {
         match self {
-            Transfer::Download => "downloading",
-            Transfer::Upload => "uploading",
-            Transfer::Both => "transferring",
+            Transfer::Download => Tr::GerundDownload.text_in(lang),
+            Transfer::Upload => Tr::GerundUpload.text_in(lang),
+            Transfer::Both => Tr::GerundTransfer.text_in(lang),
         }
     }
 
@@ -97,19 +112,25 @@ impl PowerAction {
 
     /// Imperative label for the dropdown and the banner: "Shut down".
     pub fn label(self) -> &'static str {
+        self.label_in(Lang::current())
+    }
+
+    /// [`Self::label`] in an explicit language.
+    pub fn label_in(self, lang: Lang) -> &'static str {
         match self {
-            PowerAction::Shutdown => "Shut down",
-            PowerAction::Sleep => "Sleep",
-            PowerAction::Hibernate => "Hibernate",
+            PowerAction::Shutdown => Tr::ActShutdown.text_in(lang),
+            PowerAction::Sleep => Tr::ActSleep.text_in(lang),
+            PowerAction::Hibernate => Tr::ActHibernate.text_in(lang),
         }
     }
 
     /// Progressive form for the banner: "Shutting down".
-    pub fn progressive(self) -> &'static str {
+    /// Only the status line uses it, in a language picked per call.
+    pub fn progressive_in(self, lang: Lang) -> &'static str {
         match self {
-            PowerAction::Shutdown => "Shutting down",
-            PowerAction::Sleep => "Going to sleep",
-            PowerAction::Hibernate => "Hibernating",
+            PowerAction::Shutdown => Tr::ActShutdownProg.text_in(lang),
+            PowerAction::Sleep => Tr::ActSleepProg.text_in(lang),
+            PowerAction::Hibernate => Tr::ActHibernateProg.text_in(lang),
         }
     }
 }
@@ -255,18 +276,44 @@ impl FinishWatch {
 
     /// One line on where the watch is, for the banner.
     pub fn status(&self, now: Instant) -> String {
+        self.status_in(now, Lang::current())
+    }
+
+    /// [`Self::status`] in an explicit language, so a test never depends on
+    /// the process-wide setting.
+    pub fn status_in(&self, now: Instant, lang: Lang) -> String {
         match self.phase {
             Phase::Waiting { .. } => {
-                format!("waiting for the {} to start", self.config.transfer.noun())
+                trf!(
+                    StatusWaiting,
+                    lang: lang,
+                    noun = self.config.transfer.noun_in(lang)
+                )
             }
-            Phase::Active => self.config.transfer.gerund().to_string(),
+            Phase::Active => match self.config.transfer {
+                Transfer::Download => Tr::StatusDownloading.text_in(lang),
+                Transfer::Upload => Tr::StatusUploading.text_in(lang),
+                Transfer::Both => Tr::StatusTransferring.text_in(lang),
+            }
+            .to_string(),
             // One timer for the whole quiet time: the countdown is only
             // when the window comes back, not a second clock.
-            Phase::Quiet { since } | Phase::Countdown { since } => format!(
-                "quiet, {} in {}",
-                self.config.action.progressive().to_lowercase(),
-                clock(self.config.quiet.saturating_sub(now.duration_since(since)))
-            ),
+            Phase::Quiet { since } | Phase::Countdown { since } => {
+                // The English wording lower-cases the action because it sits in
+                // the middle of the sentence; Chinese has no case, so the
+                // template uses the phrase as it is.
+                let action = self.config.action.progressive_in(lang);
+                trf!(
+                    StatusQuiet,
+                    lang: lang,
+                    action = if lang == Lang::En {
+                        action.to_lowercase()
+                    } else {
+                        action.to_string()
+                    },
+                    time = clock(self.config.quiet.saturating_sub(now.duration_since(since)))
+                )
+            }
         }
     }
 }
@@ -527,7 +574,7 @@ mod tests {
         w.reconfigure(longer);
         assert!(matches!(w.phase, Phase::Quiet { .. }));
         assert!(feed(&mut w, &mut now, 0, 1).is_empty());
-        assert_eq!(w.status(now), "quiet, shutting down in 5:00");
+        assert_eq!(w.status_in(now, Lang::En), "quiet, shutting down in 5:00");
 
         // Watching another direction starts over.
         let mut upload = w.config;
@@ -551,30 +598,49 @@ mod tests {
         let mut w = watch();
         w.config.transfer = Transfer::Upload;
         let mut now = Instant::now();
-        assert_eq!(w.status(now), "waiting for the upload to start");
+        assert_eq!(
+            w.status_in(now, Lang::En),
+            "waiting for the upload to start"
+        );
         feed(&mut w, &mut now, BUSY, ARM_SAMPLES);
-        assert_eq!(w.status(now), "uploading");
+        assert_eq!(w.status_in(now, Lang::En), "uploading");
     }
 
     #[test]
     fn status_reads_well_in_every_phase() {
         let mut now = Instant::now();
         let mut w = watch();
-        assert_eq!(w.status(now), "waiting for the download to start");
+        assert_eq!(
+            w.status_in(now, Lang::En),
+            "waiting for the download to start"
+        );
         feed(&mut w, &mut now, BUSY, ARM_SAMPLES);
-        assert_eq!(w.status(now), "downloading");
+        assert_eq!(w.status_in(now, Lang::En), "downloading");
         feed(&mut w, &mut now, 0, 66);
-        assert_eq!(w.status(now), "quiet, shutting down in 3:55");
+        assert_eq!(w.status_in(now, Lang::En), "quiet, shutting down in 3:55");
         feed(
             &mut w,
             &mut now,
             0,
             (QUIET - COUNTDOWN).as_secs() as u32 - 65,
         );
-        assert_eq!(w.status(now), "quiet, shutting down in 1:00");
+        assert_eq!(w.status_in(now, Lang::En), "quiet, shutting down in 1:00");
         assert_eq!(
-            w.status(now + Duration::from_millis(1500)),
+            w.status_in(now + Duration::from_millis(1500), Lang::En),
             "quiet, shutting down in 0:58"
         );
+    }
+
+    /// The same phases in Chinese, so a broken translation of the status line
+    /// is caught here instead of on screen.
+    #[test]
+    fn status_reads_well_in_chinese() {
+        let mut now = Instant::now();
+        let mut w = watch();
+        assert_eq!(w.status_in(now, Lang::ZhCn), "等待下载开始");
+        feed(&mut w, &mut now, BUSY, ARM_SAMPLES);
+        assert_eq!(w.status_in(now, Lang::ZhCn), "正在下载");
+        feed(&mut w, &mut now, 0, 66);
+        assert_eq!(w.status_in(now, Lang::ZhCn), "已安静，正在关机倒计时 3:55");
     }
 }
