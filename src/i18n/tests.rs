@@ -37,7 +37,7 @@ const SAME_IN_BOTH: &[&str] = &[
 #[test]
 fn every_key_has_a_chinese_translation() {
     for &key in Tr::ALL {
-        let zh = key.zh_cn();
+        let zh = key.text_in(Lang::ZhCn);
         assert!(!zh.trim().is_empty(), "{} has no Chinese text", key.key());
         if key.en() == zh {
             assert!(
@@ -67,7 +67,7 @@ fn placeholders_match_between_languages() {
     for &key in Tr::ALL {
         assert_eq!(
             placeholders(key.en()),
-            placeholders(key.zh_cn()),
+            placeholders(key.text_in(Lang::ZhCn)),
             "{} has different placeholders in the two languages",
             key.key()
         );
@@ -79,7 +79,7 @@ fn placeholders_match_between_languages() {
 #[test]
 fn templates_only_use_named_placeholders() {
     for &key in Tr::ALL {
-        for lang in Lang::ALL {
+        for &lang in Lang::ALL {
             let text = key.text_in(lang);
             assert!(
                 !text.contains("{}"),
@@ -114,7 +114,7 @@ fn the_table_is_not_empty() {
 
 #[test]
 fn language_ids_round_trip() {
-    for lang in Lang::ALL {
+    for &lang in Lang::ALL {
         assert_eq!(Lang::from_id(lang.id()), Some(lang));
     }
     // Tolerated spellings, and a value we do not know.
@@ -223,4 +223,84 @@ fn a_reordered_template_keeps_its_values() {
     assert!(en.contains("a.exe") && zh.contains("a.exe"), "{en} / {zh}");
     assert!(en.starts_with("a.exe"), "{en}");
     assert!(zh.starts_with("a.exe"), "{zh}");
+}
+// ---------------------------------------------------------------------------
+// Fallback: a missing translation must not break the interface
+// ---------------------------------------------------------------------------
+
+/// The case the maintainer asked for: a string with English only must still
+/// render, in every language, using the English wording.
+#[test]
+fn a_language_without_a_column_falls_back_to_english() {
+    // One key, English only, exactly how a newly added string looks before
+    // its translations are written.
+    static PARTIAL: &[(Lang, &str)] = &[(Lang::En, "Only English")];
+
+    assert_eq!(lookup(PARTIAL, Lang::En), "Only English");
+    assert_eq!(
+        lookup(PARTIAL, Lang::ZhCn),
+        "Only English",
+        "a language with no column must fall back, not show nothing"
+    );
+}
+
+/// A key with both columns still resolves to the right one.
+#[test]
+fn a_translated_key_uses_its_own_column() {
+    static BOTH: &[(Lang, &str)] = &[(Lang::En, "File"), (Lang::ZhCn, "文件")];
+    assert_eq!(lookup(BOTH, Lang::En), "File");
+    assert_eq!(lookup(BOTH, Lang::ZhCn), "文件");
+}
+
+/// A column in a later position is found: languages are matched by variant,
+/// never by their order in the table.
+#[test]
+fn columns_are_matched_by_language_not_position() {
+    static REVERSED: &[(Lang, &str)] = &[(Lang::ZhCn, "文件"), (Lang::En, "File")];
+    assert_eq!(lookup(REVERSED, Lang::En), "File");
+    assert_eq!(lookup(REVERSED, Lang::ZhCn), "文件");
+}
+
+/// The table itself: every key has English, and `text_in` never returns an
+/// empty string in any language.
+#[test]
+fn every_key_renders_in_every_language() {
+    for &key in Tr::ALL {
+        assert!(!key.en().trim().is_empty(), "{} has no English", key.key());
+        for &lang in Lang::ALL {
+            let text = key.text_in(lang);
+            assert!(
+                !text.trim().is_empty(),
+                "{} renders as nothing in {}",
+                key.key(),
+                lang.id()
+            );
+        }
+    }
+}
+
+/// What is still untranslated, as a report rather than a failure.
+///
+/// English fallback exists so a new string can be added without also writing
+/// every translation; this test says which ones are missing.
+#[test]
+fn report_keys_missing_a_translation() {
+    let mut missing: Vec<&'static str> = Vec::new();
+    for &key in Tr::ALL {
+        for &lang in Lang::ALL {
+            if lang != Lang::En && !key.has_translation(lang) {
+                missing.push(key.key());
+            }
+        }
+    }
+    // Deliberately not an assertion: a missing translation falls back to
+    // English, so adding a string must not break the build. Run with
+    // `--nocapture` to see the list.
+    if !missing.is_empty() {
+        eprintln!(
+            "{} key(s) have no translation yet: {:?}",
+            missing.len(),
+            missing
+        );
+    }
 }

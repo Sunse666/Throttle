@@ -308,7 +308,7 @@ pub fn customise_ui(ui: &mut Ui, a: &mut Appearance) -> bool {
             ui.horizontal(|ui| {
                 // Each language is offered in its own script, so the picker
                 // is usable even when the current language is unreadable.
-                for lang in crate::i18n::Lang::ALL {
+                for &lang in crate::i18n::Lang::ALL {
                     let selected = crate::i18n::Lang::resolve(&a.language) == lang;
                     if ui.radio(selected, lang.label()).clicked() && !selected {
                         a.language = lang.id().to_string();

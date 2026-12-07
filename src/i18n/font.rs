@@ -263,7 +263,7 @@ mod tests {
 
         let mut checked = 0;
         for &key in Tr::ALL {
-            for lang in Lang::ALL {
+            for &lang in Lang::ALL {
                 let text = key.text_in(lang);
                 let missing: String = text
                     .chars()
