@@ -351,3 +351,19 @@ fn a_new_row_is_all_a_language_needs() {
     // mapping is private, so this goes through a primary id nothing lists.
     assert_eq!(Lang::from_windows_id(0x3FF), Lang::En);
 }
+/// The backend translates the `Unknown` and `System` row names on its own
+/// thread, so the language cannot be thread-local: a worker must see the same
+/// language the interface was set to.
+#[test]
+fn a_worker_thread_sees_the_same_language() {
+    let previous = Lang::current();
+    Lang::set(Lang::ZhCn);
+
+    let from_worker = std::thread::spawn(|| tr!(MenuFile)).join().unwrap();
+    assert_eq!(
+        from_worker, "文件",
+        "the backend would show its rows in English under a Chinese interface"
+    );
+
+    Lang::set(previous);
+}

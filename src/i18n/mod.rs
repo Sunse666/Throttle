@@ -229,6 +229,8 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
     out
 }
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
 pub mod font;
 mod table;
 
@@ -330,14 +332,17 @@ impl Lang {
     }
 
     /// The language in use right now.
+    ///
+    /// Read from any thread: the backend translates the two synthetic row
+    /// names, so this cannot be per-thread state.
     pub fn current() -> Lang {
-        LANG.with(|cell| cell.get())
+        Lang::from_code(LANG.load(Ordering::Relaxed))
     }
 
     /// Switch the language. Takes effect from the next frame: every call site
     /// reads `Lang::current` again when it draws.
     pub fn set(self) {
-        LANG.with(|cell| cell.set(self));
+        LANG.store(self.code(), Ordering::Relaxed);
     }
 
     /// Resolve a stored settings value to a language.
@@ -370,11 +375,35 @@ impl Lang {
     }
 }
 
-// The current language, per thread. A `Cell` rather than an atomic: the only
-// writer is the UI thread, and a test that pins a language must not disturb a
-// test running beside it.
-thread_local! {
-    static LANG: std::cell::Cell<Lang> = const { std::cell::Cell::new(Lang::En) };
+/// The current language.
+///
+/// Global rather than per-thread, because the backend reads it: the aggregator
+/// thread builds the `Unknown` and `System` row names, which are translated
+/// like everything else. A thread-local would leave that thread on the default
+/// and show those two rows in English under a Chinese interface.
+static LANG: AtomicU8 = AtomicU8::new(EN);
+
+/// Encoded languages, so the setting fits in an atomic.
+const EN: u8 = 0;
+const ZH_CN: u8 = 1;
+
+impl Lang {
+    /// The value stored in [`LANG`].
+    fn code(self) -> u8 {
+        match self {
+            Lang::En => EN,
+            Lang::ZhCn => ZH_CN,
+        }
+    }
+
+    /// Decode [`LANG`]. An unknown value (never written by this build) is
+    /// read as English rather than panicking.
+    fn from_code(code: u8) -> Lang {
+        match code {
+            ZH_CN => Lang::ZhCn,
+            _ => Lang::En,
+        }
+    }
 }
 
 #[cfg(windows)]
