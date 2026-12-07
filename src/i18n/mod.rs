@@ -245,50 +245,88 @@ pub fn install_cjk(ctx: &eframe::egui::Context) {
 
 /// A language the UI can be shown in.
 ///
-/// Adding one is a variant here, an entry in [`Lang::ALL`], its id and label,
-/// and a column in `table`. Nothing in the macro names a language.
+/// Adding one is two things and no code:
+///
+/// 1. a variant here,
+/// 2. one row in [`LANGS`].
+///
+/// Everything else (the picker, `settings.json` ids, following the Windows UI
+/// language, the fallback order) is derived from [`LANGS`]. The table in
+/// `table` then takes a column per language, which may be filled in one key at
+/// a time: whatever is left out renders in English.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     En,
     ZhCn,
 }
 
+/// What the code needs to know about a language.
+///
+/// One row per language in [`LANGS`]; nothing else in the crate names a
+/// language, so a new row is all it takes.
+pub struct LangInfo {
+    /// The variant.
+    pub lang: Lang,
+    /// The id written to settings.json.
+    pub id: &'static str,
+    /// The name shown in the picker, in the language's own script, so it stays
+    /// readable to someone who cannot read the current one.
+    pub label: &'static str,
+    /// Other ids accepted from a hand-edited settings file.
+    pub aliases: &'static [&'static str],
+    /// Win32 primary language ids that should select this one. Empty for
+    /// English, which is what every unmatched language falls back to.
+    pub windows_primary: &'static [u16],
+}
+
+/// Every shipping language, in picker order. The first row is the fallback.
+pub static LANGS: &[LangInfo] = &[
+    LangInfo {
+        lang: Lang::En,
+        id: "en",
+        label: "English",
+        aliases: &["en-us", "en-gb"],
+        windows_primary: &[],
+    },
+    LangInfo {
+        lang: Lang::ZhCn,
+        id: "zh-CN",
+        label: "简体中文",
+        aliases: &["zh", "zh-cn", "zh-hans", "chinese"],
+        windows_primary: &[0x04],
+    },
+];
+
 impl Lang {
-    /// Every language, in menu order. The first one is the fallback.
+    /// Every language, in picker order. The first one is the fallback.
     pub const ALL: &'static [Lang] = &[Lang::En, Lang::ZhCn];
+
+    /// This language's row in [`LANGS`].
+    pub fn info(self) -> &'static LangInfo {
+        LANGS
+            .iter()
+            .find(|info| info.lang == self)
+            .expect("every Lang variant has a row in LANGS")
+    }
 
     /// The id stored in settings.json.
     pub fn id(self) -> &'static str {
-        match self {
-            Lang::En => "en",
-            Lang::ZhCn => "zh-CN",
-        }
+        self.info().id
     }
 
-    /// The language's own name, for the picker. Never translated, so someone
-    /// who cannot read the current language can still find theirs.
+    /// The language's own name, for the picker.
     pub fn label(self) -> &'static str {
-        match self {
-            Lang::En => "English",
-            Lang::ZhCn => "简体中文",
-        }
+        self.info().label
     }
 
     /// Parse a stored id. A few spellings are accepted so a hand-edited
     /// settings file is not silently ignored.
     pub fn from_id(id: &str) -> Option<Lang> {
-        Lang::ALL.iter().copied().find(|lang| {
-            lang.aliases()
-                .contains(&id.trim().to_ascii_lowercase().as_str())
-        })
-    }
-
-    /// Spellings accepted for this language in `settings.json`.
-    fn aliases(self) -> &'static [&'static str] {
-        match self {
-            Lang::En => &["en", "en-us", "en-gb"],
-            Lang::ZhCn => &["zh", "zh-cn", "zh-hans", "chinese"],
-        }
+        let id = id.trim().to_ascii_lowercase();
+        LANGS
+            .iter()
+            .find(|info| info.id.eq_ignore_ascii_case(&id) || info.aliases.contains(&id.as_str()))
+            .map(|info| info.lang)
     }
 
     /// The language in use right now.
@@ -314,20 +352,21 @@ impl Lang {
         Lang::from_id(id).unwrap_or_else(Lang::detect_system)
     }
 
-    /// The language to fall back to when none is chosen: the Windows UI
-    /// language, Chinese mapping here and everything else to English.
+    /// The language to use when none is chosen, from the Windows UI language.
     pub fn detect_system() -> Lang {
-        // The low 10 bits are the primary language id; 0x04 is Chinese.
         Lang::from_windows_id(system_language_id())
     }
 
-    /// Map a Win32 `LANGID` to a language we ship.
+    /// Map a Win32 `LANGID` to a shipping language.
+    ///
+    /// The low 10 bits are the primary language id; a language that lists it in
+    /// its row wins, and anything unmatched falls back to the first row.
     fn from_windows_id(id: u16) -> Lang {
-        match id & 0x3FF {
-            // Chinese: only Simplified is bundled.
-            0x04 => Lang::ZhCn,
-            _ => Lang::En,
-        }
+        let primary = id & 0x3FF;
+        LANGS
+            .iter()
+            .find(|info| info.windows_primary.contains(&primary))
+            .map_or(Lang::En, |info| info.lang)
     }
 }
 

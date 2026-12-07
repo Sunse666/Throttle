@@ -304,3 +304,50 @@ fn report_keys_missing_a_translation() {
         );
     }
 }
+/// `Lang::ALL` and `LANGS` are two views of the same list; a language added to
+/// one and not the other would give a variant with no id or no picker row.
+#[test]
+fn the_language_list_and_the_rows_agree() {
+    assert_eq!(Lang::ALL.len(), LANGS.len());
+    for (lang, info) in Lang::ALL.iter().zip(LANGS) {
+        assert_eq!(*lang, info.lang, "lists are out of order");
+        // Every variant resolves to its own row, which is what the picker and
+        // the settings id lookup depend on.
+        assert_eq!(lang.info().lang, *lang);
+        assert_eq!(Lang::from_id(info.id), Some(*lang));
+        assert!(!info.label.trim().is_empty(), "{} has no label", info.id);
+    }
+}
+
+/// Each row names itself in its own script, so the picker stays readable.
+#[test]
+fn every_language_is_listed_with_its_own_name() {
+    for info in LANGS {
+        assert!(!info.label.trim().is_empty(), "{} has no label", info.id);
+        // The id must look like a language tag, not a copy of the label.
+        assert!(
+            info.id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-'),
+            "{} is not a language tag",
+            info.id
+        );
+    }
+}
+
+/// Adding a language must not need a new match arm anywhere: this checks the
+/// two places that could still hard-code one agree with the rows.
+#[test]
+fn a_new_row_is_all_a_language_needs() {
+    // Ids round-trip through the settings value for every row, without a
+    // per-language branch in `from_id`.
+    for info in LANGS {
+        assert_eq!(Lang::resolve(info.id), info.lang);
+        for alias in info.aliases {
+            assert_eq!(Lang::from_id(alias), Some(info.lang), "alias {alias}");
+        }
+    }
+    // A Windows language no row claims falls back to the first row. The
+    // mapping is private, so this goes through a primary id nothing lists.
+    assert_eq!(Lang::from_windows_id(0x3FF), Lang::En);
+}
