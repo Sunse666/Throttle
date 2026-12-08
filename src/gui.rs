@@ -1065,6 +1065,10 @@ impl ThrottleApp {
         }
         let mut open = true;
         let changed = egui::Window::new(crate::i18n::Tr::CsTitle.text())
+            // The title is translated, and egui keys a window on its title, so
+            // without a fixed id the window is treated as a new one after a
+            // language change and loses its position.
+            .id(egui::Id::new("customise_window"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1092,6 +1096,7 @@ impl ThrottleApp {
         let mut open = true;
         let mut close = false;
         egui::Window::new(tr!(ImportFailedTitle))
+            .id(egui::Id::new("import_error_window"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -1202,6 +1207,7 @@ impl ThrottleApp {
         }
         let mut open = true;
         egui::Window::new(tr!(AboutTitle))
+            .id(egui::Id::new("about_window"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -1839,6 +1845,7 @@ impl ThrottleApp {
         let mut cancel = false;
 
         egui::Window::new(tr!(FinishTitle))
+            .id(egui::Id::new("finish_modal_window"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -2086,6 +2093,7 @@ impl ThrottleApp {
         let mut cancel = false;
 
         egui::Window::new(trf!(LimitTitle, dir = dir_label))
+            .id(egui::Id::new("limit_modal_window"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
