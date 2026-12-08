@@ -1,9 +1,1 @@
 /target
-
-# Local working notes (Chinese), not part of the proposed change
-docs/i18n-plan.md
-docs/i18n-inventory.md
-docs/github-issue-draft.md
-
-# Release packages built locally
-dist/

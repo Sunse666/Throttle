@@ -34,15 +34,29 @@ const SAME_IN_BOTH: &[&str] = &[
     "WinDivert {version}",
 ];
 
+/// A key that *has* a Chinese column must say something different from the
+/// English one, unless it is a proper noun.
+///
+/// Keys with no Chinese column are skipped on purpose: the fallback returns the
+/// English text for them, so the two are identical by design and a new
+/// English-only string must not fail here. `report_keys_missing_a_translation`
+/// is where those show up.
 #[test]
-fn every_key_has_a_chinese_translation() {
+fn a_translated_key_reads_differently_from_english() {
     for &key in Tr::ALL {
+        if !key.has_translation(Lang::ZhCn) {
+            continue;
+        }
         let zh = key.text_in(Lang::ZhCn);
-        assert!(!zh.trim().is_empty(), "{} has no Chinese text", key.key());
+        assert!(
+            !zh.trim().is_empty(),
+            "{} has an empty Chinese column",
+            key.key()
+        );
         if key.en() == zh {
             assert!(
                 SAME_IN_BOTH.contains(&zh),
-                "{} is identical in both languages and is not a known proper noun: {zh:?}",
+                "{} has a Chinese column identical to the English and is not a known proper noun: {zh:?}",
                 key.key()
             );
         }
@@ -62,15 +76,25 @@ fn english_is_never_empty() {
 
 /// The test that catches real translation mistakes: a renamed or dropped
 /// placeholder leaves a literal "{name}" on screen.
+///
+/// Every language is checked against English, not just Chinese: a third
+/// language would otherwise go unchecked.
 #[test]
-fn placeholders_match_between_languages() {
+fn placeholders_match_across_every_language() {
     for &key in Tr::ALL {
-        assert_eq!(
-            placeholders(key.en()),
-            placeholders(key.text_in(Lang::ZhCn)),
-            "{} has different placeholders in the two languages",
-            key.key()
-        );
+        let english = placeholders(key.en());
+        for &lang in Lang::ALL {
+            if lang == Lang::En || !key.has_translation(lang) {
+                continue;
+            }
+            assert_eq!(
+                english,
+                placeholders(key.text_in(lang)),
+                "{} has different placeholders in {}",
+                key.key(),
+                lang.id()
+            );
+        }
     }
 }
 
@@ -132,8 +156,10 @@ fn languages_name_themselves() {
     assert_eq!(Lang::ZhCn.label(), "简体中文");
 }
 
+/// The only test that needs the process-wide language, so it takes the lock.
 #[test]
 fn switching_language_changes_the_wording() {
+    let _guard = global_language_lock();
     let previous = Lang::current();
     Lang::set(Lang::En);
     assert_eq!(tr!(MenuFile), "File");
@@ -146,31 +172,30 @@ fn switching_language_changes_the_wording() {
 /// languages puts the value in a different place, and both come out right.
 #[test]
 fn named_placeholders_fill_in_either_language() {
-    let previous = Lang::current();
-    Lang::set(Lang::En);
-    assert_eq!(trf!(LimitTitle, dir = "download"), "Set download limit");
-    Lang::set(Lang::ZhCn);
-    assert_eq!(trf!(LimitTitle, dir = "下载"), "设置下载上限");
-    Lang::set(previous);
+    assert_eq!(
+        trf!(LimitTitle, lang: Lang::En, dir = "download"),
+        "Set download limit"
+    );
+    assert_eq!(
+        trf!(LimitTitle, lang: Lang::ZhCn, dir = "下载"),
+        "设置下载上限"
+    );
 }
 
 #[test]
 fn values_may_be_given_in_any_order() {
-    let previous = Lang::current();
-    Lang::set(Lang::En);
     // Template order is {shown} then {total}; the call gives them reversed.
-    assert_eq!(trf!(FilterCount, total = 300, shown = 12), "12 of 300");
-    Lang::set(previous);
+    assert_eq!(
+        trf!(FilterCount, lang: Lang::En, total = 300, shown = 12),
+        "12 of 300"
+    );
 }
 
 #[test]
 fn a_placeholder_nobody_fills_is_left_alone() {
-    let previous = Lang::current();
-    Lang::set(Lang::En);
     // Only one of the two names is supplied: the other stays as written
     // instead of leaving a silent gap in the sentence.
-    assert_eq!(trf!(FilterCount, shown = 1), "1 of {total}");
-    Lang::set(previous);
+    assert_eq!(trf!(FilterCount, lang: Lang::En, shown = 1), "1 of {total}");
 }
 
 /// `resolve` is what `main` feeds the stored setting through, so a fresh
@@ -189,20 +214,18 @@ fn stored_ids_resolve_to_a_language() {
 
 /// The explicit-language form of `trf!` must not read the process-wide
 /// setting, or a test could pass or fail depending on which test ran first.
+///
+/// No lock: this one asserts precisely that the global is irrelevant.
 #[test]
 fn trf_with_an_explicit_language_ignores_the_current_one() {
-    let previous = Lang::current();
-    Lang::set(Lang::ZhCn);
     assert_eq!(
         trf!(LimitTitle, lang: Lang::En, dir = "download"),
         "Set download limit"
     );
-    Lang::set(Lang::En);
     assert_eq!(
         trf!(LimitTitle, lang: Lang::ZhCn, dir = "下载"),
         "设置下载上限"
     );
-    Lang::set(previous);
 }
 
 /// Chinese puts the value first where English puts it last; that is the whole
@@ -217,12 +240,30 @@ fn a_reordered_template_keeps_its_values() {
         trf!(FilterCount, lang: Lang::ZhCn, shown = 12, total = 300),
         "12 / 300"
     );
-    let en = trf!(FinishBanner, lang: Lang::En, name = "a.exe", gerund = "downloading", action = "Shut down", time = "3:00");
-    let zh = trf!(FinishBanner, lang: Lang::ZhCn, name = "a.exe", gerund = "下载", action = "关机", time = "3:00");
-    // Both name the process and end up with the process first.
-    assert!(en.contains("a.exe") && zh.contains("a.exe"), "{en} / {zh}");
-    assert!(en.starts_with("a.exe"), "{en}");
-    assert!(zh.starts_with("a.exe"), "{zh}");
+
+    // English opens with the action; Chinese opens with the process and puts
+    // the status last. Both name the process and keep every value.
+    let en = trf!(
+        FinishBanner,
+        lang: Lang::En,
+        action = "Shut down",
+        name = "a.exe",
+        gerund = "downloading",
+        status = "quiet, shutting down in 3:00"
+    );
+    let zh = trf!(
+        FinishBanner,
+        lang: Lang::ZhCn,
+        action = "关机",
+        name = "a.exe",
+        gerund = "下载",
+        status = "已安静，3:00 后关机"
+    );
+    assert_eq!(
+        en,
+        "Shut down when a.exe finishes downloading: quiet, shutting down in 3:00"
+    );
+    assert_eq!(zh, "a.exe 下载完成时关机：已安静，3:00 后关机");
 }
 // ---------------------------------------------------------------------------
 // Fallback: a missing translation must not break the interface
@@ -351,11 +392,21 @@ fn a_new_row_is_all_a_language_needs() {
     // mapping is private, so this goes through a primary id nothing lists.
     assert_eq!(Lang::from_windows_id(0x3FF), Lang::En);
 }
+/// Tests that must write the process-wide language take this, so they do not
+/// step on each other. Cargo runs tests in parallel, and the global is not per
+/// thread. `appearance::apply` writes it too, which is why the lock lives here
+/// and is used by the tests that read the global directly.
+fn global_language_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The backend translates the `Unknown` and `System` row names on its own
 /// thread, so the language cannot be thread-local: a worker must see the same
 /// language the interface was set to.
 #[test]
 fn a_worker_thread_sees_the_same_language() {
+    let _guard = global_language_lock();
     let previous = Lang::current();
     Lang::set(Lang::ZhCn);
 
@@ -366,4 +417,43 @@ fn a_worker_thread_sees_the_same_language() {
     );
 
     Lang::set(previous);
+}
+
+/// A language added to `LANGS` and to `Lang::ALL` but forgotten in the
+/// atomic's encoding would compile, pass every other test, show as selected in
+/// the picker, and leave the interface in English. This walks the round trip.
+#[test]
+fn setting_every_language_takes_effect() {
+    let _guard = global_language_lock();
+    let previous = Lang::current();
+    for &lang in Lang::ALL {
+        Lang::set(lang);
+        assert_eq!(Lang::current(), lang, "{} did not stick", lang.id());
+    }
+    Lang::set(previous);
+}
+/// Traditional Chinese shares the Chinese primary language id but is not
+/// served by a Simplified interface, so it falls back to English.
+#[test]
+fn traditional_chinese_falls_back_to_english() {
+    // 0x0404 zh-TW, 0x0C04 zh-HK, 0x1404 zh-MO.
+    for id in [0x0404u16, 0x0C04, 0x1404] {
+        assert_eq!(
+            Lang::from_windows_id(id),
+            Lang::En,
+            "U+{id:04X} should not land on Simplified"
+        );
+    }
+    // Simplified still does.
+    for id in [0x0804u16, 0x1004] {
+        assert_eq!(Lang::from_windows_id(id), Lang::ZhCn, "U+{id:04X}");
+    }
+}
+
+/// A language nobody claims falls back to the first row.
+#[test]
+fn an_unknown_windows_language_is_english() {
+    // 0x0410 is Italian, which no row claims yet.
+    assert_eq!(Lang::from_windows_id(0x0410), Lang::En);
+    assert_eq!(Lang::from_windows_id(0x0409), Lang::En);
 }

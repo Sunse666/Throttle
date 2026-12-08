@@ -23,7 +23,7 @@
 //! Two steps, and neither is inside this file's macros:
 //!
 //! 1. Add a variant to [`Lang`], its entry in [`Lang::ALL`], its id and label.
-//! 2. Add a column to the table in `table`: `MenuFile => en: "File",
+//! 2. Add a column to the table in `table`: `MenuFile => En: "File",
 //!    ZhCn: "文件", It: "File";`
 //!
 //! The macro never names a language: it turns each column into an entry of a
@@ -229,7 +229,7 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
     out
 }
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod font;
 mod table;
@@ -279,6 +279,9 @@ pub struct LangInfo {
     /// Win32 primary language ids that should select this one. Empty for
     /// English, which is what every unmatched language falls back to.
     pub windows_primary: &'static [u16],
+    /// Full Win32 language ids this language must not claim, even when the
+    /// primary id matches.
+    pub windows_excluded: &'static [u16],
 }
 
 /// Every shipping language, in picker order. The first row is the fallback.
@@ -289,6 +292,7 @@ pub static LANGS: &[LangInfo] = &[
         label: "English",
         aliases: &["en-us", "en-gb"],
         windows_primary: &[],
+        windows_excluded: &[],
     },
     LangInfo {
         lang: Lang::ZhCn,
@@ -296,12 +300,22 @@ pub static LANGS: &[LangInfo] = &[
         label: "简体中文",
         aliases: &["zh", "zh-cn", "zh-hans", "chinese"],
         windows_primary: &[0x04],
+        windows_excluded: &[0x0404, 0x0C04, 0x1404],
     },
 ];
 
 impl Lang {
     /// Every language, in picker order. The first one is the fallback.
     pub const ALL: &'static [Lang] = &[Lang::En, Lang::ZhCn];
+
+    /// This language's position in [`LANGS`], which is what the setting
+    /// stores.
+    fn index(self) -> usize {
+        LANGS
+            .iter()
+            .position(|info| info.lang == self)
+            .expect("every Lang variant has a row in LANGS")
+    }
 
     /// This language's row in [`LANGS`].
     pub fn info(self) -> &'static LangInfo {
@@ -336,13 +350,15 @@ impl Lang {
     /// Read from any thread: the backend translates the two synthetic row
     /// names, so this cannot be per-thread state.
     pub fn current() -> Lang {
-        Lang::from_code(LANG.load(Ordering::Relaxed))
+        LANGS
+            .get(LANG_INDEX.load(Ordering::Relaxed))
+            .map_or(Lang::En, |info| info.lang)
     }
 
     /// Switch the language. Takes effect from the next frame: every call site
     /// reads `Lang::current` again when it draws.
     pub fn set(self) {
-        LANG.store(self.code(), Ordering::Relaxed);
+        LANG_INDEX.store(self.index(), Ordering::Relaxed);
     }
 
     /// Resolve a stored settings value to a language.
@@ -370,41 +386,23 @@ impl Lang {
         let primary = id & 0x3FF;
         LANGS
             .iter()
-            .find(|info| info.windows_primary.contains(&primary))
+            .find(|info| {
+                info.windows_primary.contains(&primary) && !info.windows_excluded.contains(&id)
+            })
             .map_or(Lang::En, |info| info.lang)
     }
 }
 
-/// The current language.
+/// The current language, as an index into [`LANGS`].
+///
+/// An index rather than a per-variant code: a new language then needs no
+/// constant and no match arm here, and there is nothing to forget. A value
+/// outside the table (never written by this build) reads as English.
 ///
 /// Global rather than per-thread, because the backend reads it: the aggregator
 /// thread builds the `Unknown` and `System` row names, which are translated
-/// like everything else. A thread-local would leave that thread on the default
-/// and show those two rows in English under a Chinese interface.
-static LANG: AtomicU8 = AtomicU8::new(EN);
-
-/// Encoded languages, so the setting fits in an atomic.
-const EN: u8 = 0;
-const ZH_CN: u8 = 1;
-
-impl Lang {
-    /// The value stored in [`LANG`].
-    fn code(self) -> u8 {
-        match self {
-            Lang::En => EN,
-            Lang::ZhCn => ZH_CN,
-        }
-    }
-
-    /// Decode [`LANG`]. An unknown value (never written by this build) is
-    /// read as English rather than panicking.
-    fn from_code(code: u8) -> Lang {
-        match code {
-            ZH_CN => Lang::ZhCn,
-            _ => Lang::En,
-        }
-    }
-}
+/// like everything else.
+static LANG_INDEX: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(windows)]
 fn system_language_id() -> u16 {

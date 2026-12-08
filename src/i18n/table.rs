@@ -81,6 +81,10 @@ crate::i18n::strings! {
     PlotFill             => En: "Filled area"                               , ZhCn: "填充面积";
     PlotLineWidth        => En: "Line width"                                , ZhCn: "线宽";
     PlotHistory          => En: "Header plot history"                       , ZhCn: "顶部图表时间范围";
+    PlotHistory1Min      => En: "1 minute"                                , ZhCn: "1 分钟";
+    PlotHistory2Min      => En: "2 minutes"                               , ZhCn: "2 分钟";
+    PlotHistory5Min      => En: "5 minutes"                               , ZhCn: "5 分钟";
+    PlotHistory10Min     => En: "10 minutes"                              , ZhCn: "10 分钟";
     PlotResetView        => En: "Reset view"                                , ZhCn: "重置视图";
 
     // Menu bar: Help
@@ -92,6 +96,7 @@ crate::i18n::strings! {
     MenuHelpLicense      => En: "View license"                              , ZhCn: "查看许可证";
     MenuHelpNotices      => En: "Third party notices"                       , ZhCn: "第三方声明";
     MenuHelpCoffee       => En: "Buy me a coffee"                           , ZhCn: "请我喝杯咖啡";
+    MenuHelpReleases     => En: "Releases"                               , ZhCn: "发行版";
     MenuHelpAbout        => En: "About Throttle"                            , ZhCn: "关于 Throttle";
 
     // -----------------------------------------------------------------
@@ -167,6 +172,7 @@ crate::i18n::strings! {
     // -----------------------------------------------------------------
     FinishTitle          => En: "When transfer finishes"                    , ZhCn: "传输完成后";
     FinishStart          => En: "Start"                                     , ZhCn: "开始";
+    FinishUpdate         => En: "Update"                                 , ZhCn: "更新";
     FinishProcess        => En: "Process: {name}"                           , ZhCn: "进程：{name}";
     FinishExperimental   => En: "Experimental"                              , ZhCn: "实验性";
     FinishExperimentalHint => En: "New and lightly tested. A long connection outage can look like a finished transfer.", ZhCn: "新功能，测试有限。长时间断网看起来和传输完成一样。";
@@ -183,7 +189,7 @@ crate::i18n::strings! {
     FinishReplaces       => En: "Replaces the watch on {name}."             , ZhCn: "将替换对 {name} 的监视。";
     FinishThresholdError => En: "Enter a rate above zero, e.g. 100"         , ZhCn: "请输入大于 0 的速率，例如 100";
     FinishFailed         => En: "Power action failed: {error}"              , ZhCn: "电源动作失败：{error}";
-    FinishBanner         => En: "{name} finishes {gerund}: {action} in {time}", ZhCn: "{name} {gerund}完成，{action}倒计时 {time}";
+    FinishBanner         => En: "{action} when {name} finishes {gerund}: {status}", ZhCn: "{name} {gerund}完成时{action}：{status}";
     FinishBannerDetail   => En: "(below {rate} for {minutes} min)"          , ZhCn: "（低于 {rate} 持续 {minutes} 分钟）";
 
     // -----------------------------------------------------------------
@@ -244,16 +250,15 @@ crate::i18n::strings! {
     ActShutdown          => En: "Shut down"                                 , ZhCn: "关机";
     ActSleep             => En: "Sleep"                                     , ZhCn: "睡眠";
     ActHibernate         => En: "Hibernate"                                 , ZhCn: "休眠";
-    ActShutdownProg      => En: "Shutting down"                             , ZhCn: "正在关机";
-    ActSleepProg         => En: "Going to sleep"                            , ZhCn: "正在睡眠";
-    ActHibernateProg     => En: "Hibernating"                               , ZhCn: "正在休眠";
     StatusWaiting        => En: "waiting for the {noun} to start"           , ZhCn: "等待{noun}开始";
     // The banner reads "{name} downloading finishes", so the gerund is bare
     // there; standing alone as a status it needs its own phrasing.
     StatusDownloading    => En: "downloading"                               , ZhCn: "正在下载";
     StatusUploading      => En: "uploading"                                 , ZhCn: "正在上传";
     StatusTransferring   => En: "transferring"                              , ZhCn: "正在传输";
-    StatusQuiet          => En: "quiet, {action} in {time}"                 , ZhCn: "已安静，{action}倒计时 {time}";
+    StatusQuietShutdown  => En: "quiet, shutting down in {time}"            , ZhCn: "已安静，{time} 后关机";
+    StatusQuietSleep     => En: "quiet, going to sleep in {time}"           , ZhCn: "已安静，{time} 后睡眠";
+    StatusQuietHibernate => En: "quiet, hibernating in {time}"              , ZhCn: "已安静，{time} 后休眠";
 
     // -----------------------------------------------------------------
     // Tray

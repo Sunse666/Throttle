@@ -30,6 +30,12 @@ pub struct Settings {
     /// Colour theme id (see `theme`). Kept as stored even if unknown, so a
     /// newer build's palette survives a downgrade; `theme::apply` falls back.
     pub theme: String,
+    /// Interface language: a language id, or `system` to follow Windows.
+    ///
+    /// Its own setting rather than part of `Appearance`, so "Reset to
+    /// defaults" (which resets the look) does not also switch the language
+    /// back on someone.
+    pub language: String,
     /// Corner rounding, density, scale, fonts and accent overrides.
     pub appearance: Appearance,
     /// Table columns, plot style, always on top and compact mode.
@@ -149,6 +155,7 @@ impl Default for Settings {
             close_to_tray: false,
             start_minimized: false,
             theme: theme::DEFAULT_ID.to_string(),
+            language: "system".to_string(),
             appearance: Appearance::default(),
             view: View::default(),
             table: Table::default(),
@@ -278,16 +285,15 @@ mod tests {
     #[test]
     fn missing_language_follows_the_system() {
         let back: Settings = serde_json::from_str(r#"{"theme": "nord"}"#).unwrap();
-        assert_eq!(back.appearance.language, "system");
-        assert!(!back.appearance.language_is_explicit());
+        assert_eq!(back.language, "system");
+        assert!(crate::i18n::Lang::resolve(&back.language) == crate::i18n::Lang::detect_system());
     }
 
     #[test]
     fn a_chosen_language_is_explicit() {
-        let back: Settings =
-            serde_json::from_str(r#"{"appearance": {"language": "zh-CN"}}"#).unwrap();
-        assert_eq!(back.appearance.language, "zh-CN");
-        assert!(back.appearance.language_is_explicit());
+        let back: Settings = serde_json::from_str(r#"{"language": "zh-CN"}"#).unwrap();
+        assert_eq!(back.language, "zh-CN");
+        assert!(crate::i18n::Lang::from_id(&back.language) == Some(crate::i18n::Lang::ZhCn));
     }
 
     #[test]

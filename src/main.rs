@@ -138,7 +138,7 @@ fn main() -> eframe::Result {
     // The interface language has to be settled before anything draws: the
     // backend's failure report and the error window are built from it, and
     // both happen before the first frame.
-    i18n::apply_stored(&settings.appearance.language);
+    i18n::apply_stored(&settings.language);
     // The startup task passes --tray; "Start minimised" covers manual launches.
     // A relaunch after an in-app update (--wait-pid) always shows the window,
     // so the user sees the update finish.

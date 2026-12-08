@@ -123,16 +123,6 @@ impl PowerAction {
             PowerAction::Hibernate => Tr::ActHibernate.text_in(lang),
         }
     }
-
-    /// Progressive form for the banner: "Shutting down".
-    /// Only the status line uses it, in a language picked per call.
-    pub fn progressive_in(self, lang: Lang) -> &'static str {
-        match self {
-            PowerAction::Shutdown => Tr::ActShutdownProg.text_in(lang),
-            PowerAction::Sleep => Tr::ActSleepProg.text_in(lang),
-            PowerAction::Hibernate => Tr::ActHibernateProg.text_in(lang),
-        }
-    }
 }
 
 /// The user's choices from the dialog.
@@ -298,21 +288,17 @@ impl FinishWatch {
             .to_string(),
             // One timer for the whole quiet time: the countdown is only
             // when the window comes back, not a second clock.
+            //
+            // One key per action rather than "{action} in {time}": the action
+            // sits in the middle of the sentence and a language may need to
+            // inflect it, which a template cannot do.
             Phase::Quiet { since } | Phase::Countdown { since } => {
-                // The English wording lower-cases the action because it sits in
-                // the middle of the sentence; Chinese has no case, so the
-                // template uses the phrase as it is.
-                let action = self.config.action.progressive_in(lang);
-                trf!(
-                    StatusQuiet,
-                    lang: lang,
-                    action = if lang == Lang::En {
-                        action.to_lowercase()
-                    } else {
-                        action.to_string()
-                    },
-                    time = clock(self.config.quiet.saturating_sub(now.duration_since(since)))
-                )
+                let time = clock(self.config.quiet.saturating_sub(now.duration_since(since)));
+                match self.config.action {
+                    PowerAction::Shutdown => trf!(StatusQuietShutdown, lang: lang, time = time),
+                    PowerAction::Sleep => trf!(StatusQuietSleep, lang: lang, time = time),
+                    PowerAction::Hibernate => trf!(StatusQuietHibernate, lang: lang, time = time),
+                }
             }
         }
     }
@@ -641,6 +627,6 @@ mod tests {
         feed(&mut w, &mut now, BUSY, ARM_SAMPLES);
         assert_eq!(w.status_in(now, Lang::ZhCn), "正在下载");
         feed(&mut w, &mut now, 0, 66);
-        assert_eq!(w.status_in(now, Lang::ZhCn), "已安静，正在关机倒计时 3:55");
+        assert_eq!(w.status_in(now, Lang::ZhCn), "已安静，3:55 后关机");
     }
 }

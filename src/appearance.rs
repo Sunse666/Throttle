@@ -144,11 +144,6 @@ impl Default for Appearance {
 }
 
 impl Appearance {
-    /// Whether the language was chosen here, rather than following Windows.
-    pub fn language_is_explicit(&self) -> bool {
-        !(self.language.trim().is_empty() || self.language.trim().eq_ignore_ascii_case("system"))
-    }
-
     /// The accent override as colours, if set and fully parseable.
     pub fn accents(&self) -> Option<Accents> {
         let o = self.accent_override.as_ref()?;
@@ -253,7 +248,7 @@ const STOCK_ACCENTS: [&str; 3] = ["#4caf50", "#2196f3", "#e53935"];
 
 /// The body of the Customise window. Returns true when anything changed,
 /// so the caller can re-apply and save.
-pub fn customise_ui(ui: &mut Ui, a: &mut Appearance) -> bool {
+pub fn customise_ui(ui: &mut Ui, a: &mut Appearance, language: &mut String) -> bool {
     let mut changed = false;
 
     egui::Grid::new("customise_grid")
@@ -306,17 +301,23 @@ pub fn customise_ui(ui: &mut Ui, a: &mut Appearance) -> bool {
 
             ui.label(tr!(CsLanguage)).on_hover_text(tr!(CsLanguageHint));
             ui.horizontal(|ui| {
+                // "Follow Windows" is a real choice of its own: without it,
+                // picking a language once is one-way until "Reset to
+                // defaults", which resets the look as well.
+                let follows_system = crate::i18n::Lang::from_id(language).is_none();
+                if ui.radio(follows_system, tr!(CsLanguageSystem)).clicked() && !follows_system {
+                    *language = "system".to_string();
+                    changed = true;
+                }
                 // Each language is offered in its own script, so the picker
                 // is usable even when the current language is unreadable.
                 for &lang in crate::i18n::Lang::ALL {
-                    let selected = crate::i18n::Lang::resolve(&a.language) == lang;
+                    let selected =
+                        !follows_system && crate::i18n::Lang::from_id(language) == Some(lang);
                     if ui.radio(selected, lang.label()).clicked() && !selected {
-                        a.language = lang.id().to_string();
+                        *language = lang.id().to_string();
                         changed = true;
                     }
-                }
-                if !a.language_is_explicit() {
-                    ui.weak(tr!(CsLanguageSystem));
                 }
             });
             ui.end_row();

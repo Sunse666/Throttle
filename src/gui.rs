@@ -28,13 +28,15 @@ use crate::{appearance, autostart, icon, single_instance, theme};
 /// View menu changes it through `View::history_secs`.
 const TOTAL_HISTORY_LEN: usize = 120;
 
-/// Header plot history choices in the View menu: `(seconds, label)`.
-const HISTORY_CHOICES: [(usize, &str); 4] = [
-    (60, "1 minute"),
-    (120, "2 minutes"),
-    (300, "5 minutes"),
-    (600, "10 minutes"),
-];
+/// Header plot history choices in the View menu: `(seconds, key)`.
+fn history_choices() -> [(usize, Tr); 4] {
+    [
+        (60, Tr::PlotHistory1Min),
+        (120, Tr::PlotHistory2Min),
+        (300, Tr::PlotHistory5Min),
+        (600, Tr::PlotHistory10Min),
+    ]
+}
 
 /// Plot line width choices in the View menu: `(points, label)`.
 const LINE_WIDTH_CHOICES: [(f32, &str); 3] = [(1.0, "1"), (2.0, "2"), (3.0, "3")];
@@ -265,9 +267,9 @@ fn plot_options(ui: &mut egui::Ui, view: &mut View, header: bool) -> bool {
     });
     if header {
         ui.menu_button(tr!(PlotHistory), |ui| {
-            for (secs, label) in HISTORY_CHOICES {
+            for (secs, key) in history_choices() {
                 changed |= ui
-                    .radio_value(&mut view.history_secs, secs, label)
+                    .radio_value(&mut view.history_secs, secs, key.text())
                     .changed();
             }
         });
@@ -1050,7 +1052,11 @@ impl ThrottleApp {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                appearance::customise_ui(ui, &mut self.settings.appearance)
+                appearance::customise_ui(
+                    ui,
+                    &mut self.settings.appearance,
+                    &mut self.settings.language,
+                )
             })
             .and_then(|r| r.inner)
             .unwrap_or(false);
@@ -1216,7 +1222,7 @@ impl ThrottleApp {
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.hyperlink_to("GitHub", REPO_URL);
-                    ui.hyperlink_to("Releases", format!("{REPO_URL}/releases"));
+                    ui.hyperlink_to(tr!(MenuHelpReleases), format!("{REPO_URL}/releases"));
                     ui.hyperlink_to(tr!(MenuHelpIssue), format!("{REPO_URL}/issues"));
                     ui.hyperlink_to(tr!(MenuHelpCoffee), SUPPORT_URL);
                 });
@@ -2584,7 +2590,11 @@ mod tests {
     #[test]
     fn default_history_matches_view_default() {
         assert_eq!(View::default().history_secs, TOTAL_HISTORY_LEN);
-        assert!(HISTORY_CHOICES.iter().any(|(s, _)| *s == TOTAL_HISTORY_LEN));
+        assert!(
+            history_choices()
+                .iter()
+                .any(|(s, _)| *s == TOTAL_HISTORY_LEN)
+        );
         let width = View::default().plot_line_width;
         assert!(LINE_WIDTH_CHOICES.iter().any(|(w, _)| *w == width));
     }
