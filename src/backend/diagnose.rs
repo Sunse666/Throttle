@@ -35,7 +35,15 @@ const ERROR_DRIVER_BLOCKED: i32 = 1275;
 /// Build the full report for a failed open: what went wrong, what to do about
 /// it, and the facts someone helping (an IT team, an issue report) will ask for.
 pub fn open_failure(err: &WinDivertError) -> String {
-    open_failure_in(err, Lang::current())
+    let localized = open_failure_in(err, Lang::current());
+    if Lang::current() == Lang::En {
+        return localized;
+    }
+    // The same report in English follows the translated one. This text is what
+    // the window shows *and* what "Copy details" and `throttle.log` carry, and
+    // those two end up in issue reports where the reader may not read the
+    // interface language.
+    format!("{localized}\n\n---\n\n{}", open_failure_in(err, Lang::En))
 }
 
 /// [`open_failure`] in an explicit language.

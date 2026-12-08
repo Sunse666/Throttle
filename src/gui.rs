@@ -1946,7 +1946,7 @@ impl ThrottleApp {
                         .is_some_and(|w| w.exe_path == modal.exe_path);
                     if ui
                         .button(if editing {
-                            tr!(CommonApply)
+                            tr!(FinishUpdate)
                         } else {
                             tr!(FinishStart)
                         })

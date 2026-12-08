@@ -42,10 +42,6 @@
 //! Tests never read the process-wide language. They call `Tr::text_in` with an
 //! explicit [`Lang`], so no test depends on the order another one ran in.
 
-// The module is wired into the UI one window at a time. Until that is done,
-// not every accessor has a caller outside the tests below.
-#![allow(dead_code)]
-
 // ---------------------------------------------------------------------------
 // The string table
 // ---------------------------------------------------------------------------
@@ -53,7 +49,7 @@
 /// Declare the string table: one line per key, the translations beside it.
 ///
 /// Expands to the [`Tr`] enum, [`Tr::ALL`] and the per-key translation slice.
-/// No language is named here: `en: "File"` becomes `(Lang::en, "File")`, so a
+/// No language is named here: `En: "File"` becomes `(Lang::En, "File")`, so a
 /// language is a column in `table` and a variant of [`Lang`], nothing more.
 macro_rules! strings {
     ($($key:ident => $($lang:ident: $text:literal),+ $(,)? ;)*) => {
@@ -70,9 +66,11 @@ macro_rules! strings {
         }
 
         impl Tr {
+            #[cfg(test)]
             /// Every key, in table order, for the completeness tests.
             pub const ALL: &'static [Tr] = &[$(Tr::$key),*];
 
+            #[cfg(test)]
             /// The variant name, for test failure messages.
             pub fn key(self) -> &'static str {
                 match self {
@@ -90,6 +88,7 @@ macro_rules! strings {
                 }
             }
 
+            #[cfg(test)]
             /// The English wording.
             pub fn en(self) -> &'static str {
                 $crate::i18n::lookup_en(self.translations())
@@ -105,6 +104,7 @@ macro_rules! strings {
                 self.text_in($crate::i18n::Lang::current())
             }
 
+            #[cfg(test)]
             /// Whether `lang` has its own wording, rather than the English
             /// fallback. Used by the tests that report what is still missing.
             pub fn has_translation(self, lang: $crate::i18n::Lang) -> bool {

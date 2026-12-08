@@ -35,8 +35,9 @@ static CJK_FONT: &[u8] = include_bytes!("../../assets/fonts/NotoSansSC-Regular.o
 const FAMILIES: [FontFamily; 2] = [FontFamily::Proportional, FontFamily::Monospace];
 
 /// Characters that exist only in the CJK block: if they render, the face is
-/// in place.
-pub const PROBE: &str = "限速峰阁";
+/// in place. Test-only: nothing in the running app needs a probe string.
+#[cfg(test)]
+const PROBE: &str = "限速峰阁";
 
 /// The font stack for `ctx`: egui's stock fonts plus the CJK fallback.
 ///
