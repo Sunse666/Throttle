@@ -173,12 +173,12 @@ fn switching_language_changes_the_wording() {
 #[test]
 fn named_placeholders_fill_in_either_language() {
     assert_eq!(
-        trf!(LimitTitle, lang: Lang::En, dir = "download"),
-        "Set download limit"
+        trf!(LimitProcess, lang: Lang::En, name = "chrome.exe"),
+        "Process: chrome.exe"
     );
     assert_eq!(
-        trf!(LimitTitle, lang: Lang::ZhCn, dir = "下载"),
-        "设置下载上限"
+        trf!(LimitProcess, lang: Lang::ZhCn, name = "chrome.exe"),
+        "进程：chrome.exe"
     );
 }
 
@@ -219,12 +219,12 @@ fn stored_ids_resolve_to_a_language() {
 #[test]
 fn trf_with_an_explicit_language_ignores_the_current_one() {
     assert_eq!(
-        trf!(LimitTitle, lang: Lang::En, dir = "download"),
-        "Set download limit"
+        trf!(LimitProcess, lang: Lang::En, name = "a.exe"),
+        "Process: a.exe"
     );
     assert_eq!(
-        trf!(LimitTitle, lang: Lang::ZhCn, dir = "下载"),
-        "设置下载上限"
+        trf!(LimitProcess, lang: Lang::ZhCn, name = "a.exe"),
+        "进程：a.exe"
     );
 }
 
@@ -244,19 +244,17 @@ fn a_reordered_template_keeps_its_values() {
     // English opens with the action; Chinese opens with the process and puts
     // the status last. Both name the process and keep every value.
     let en = trf!(
-        FinishBanner,
+        FinishBannerDownload,
         lang: Lang::En,
         action = "Shut down",
         name = "a.exe",
-        gerund = "downloading",
         status = "quiet, shutting down in 3:00"
     );
     let zh = trf!(
-        FinishBanner,
+        FinishBannerDownload,
         lang: Lang::ZhCn,
         action = "关机",
         name = "a.exe",
-        gerund = "下载",
         status = "已安静，3:00 后关机"
     );
     assert_eq!(

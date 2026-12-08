@@ -159,9 +159,8 @@ crate::i18n::strings! {
     // -----------------------------------------------------------------
     // Set limit dialog
     // -----------------------------------------------------------------
-    LimitTitle           => En: "Set {dir} limit"                           , ZhCn: "设置{dir}上限";
-    LimitDirDownload     => En: "download"                                  , ZhCn: "下载";
-    LimitDirUpload       => En: "upload"                                    , ZhCn: "上传";
+    LimitTitleDownload    => En: "Set download limit"                   , ZhCn: "设置下载上限";
+    LimitTitleUpload      => En: "Set upload limit"                     , ZhCn: "设置上传上限";
     LimitProcess         => En: "Process: {name}"                           , ZhCn: "进程：{name}";
     LimitHint            => En: "Leave empty for unlimited."                , ZhCn: "留空表示不限速。";
     LimitPlaceholder     => En: "e.g. 2"                                    , ZhCn: "例如 2";
@@ -189,7 +188,9 @@ crate::i18n::strings! {
     FinishReplaces       => En: "Replaces the watch on {name}."             , ZhCn: "将替换对 {name} 的监视。";
     FinishThresholdError => En: "Enter a rate above zero, e.g. 100"         , ZhCn: "请输入大于 0 的速率，例如 100";
     FinishFailed         => En: "Power action failed: {error}"              , ZhCn: "电源动作失败：{error}";
-    FinishBanner         => En: "{action} when {name} finishes {gerund}: {status}", ZhCn: "{name} {gerund}完成时{action}：{status}";
+    FinishBannerDownload  => En: "{action} when {name} finishes downloading: {status}" , ZhCn: "{name} 下载完成时{action}：{status}";
+    FinishBannerUpload    => En: "{action} when {name} finishes uploading: {status}"    , ZhCn: "{name} 上传完成时{action}：{status}";
+    FinishBannerBoth      => En: "{action} when {name} finishes transferring: {status}" , ZhCn: "{name} 传输完成时{action}：{status}";
     FinishBannerDetail   => En: "(below {rate} for {minutes} min)"          , ZhCn: "（低于 {rate} 持续 {minutes} 分钟）";
 
     // -----------------------------------------------------------------
@@ -241,16 +242,12 @@ crate::i18n::strings! {
     TrDownload           => En: "Download"                                  , ZhCn: "下载";
     TrUpload             => En: "Upload"                                    , ZhCn: "上传";
     TrBoth               => En: "Download and upload"                       , ZhCn: "下载和上传";
-    NounDownload         => En: "download"                                  , ZhCn: "下载";
-    NounUpload           => En: "upload"                                    , ZhCn: "上传";
-    NounTransfer         => En: "transfer"                                  , ZhCn: "传输";
-    GerundDownload       => En: "downloading"                               , ZhCn: "下载";
-    GerundUpload         => En: "uploading"                                 , ZhCn: "上传";
-    GerundTransfer       => En: "transferring"                              , ZhCn: "传输";
     ActShutdown          => En: "Shut down"                                 , ZhCn: "关机";
     ActSleep             => En: "Sleep"                                     , ZhCn: "睡眠";
     ActHibernate         => En: "Hibernate"                                 , ZhCn: "休眠";
-    StatusWaiting        => En: "waiting for the {noun} to start"           , ZhCn: "等待{noun}开始";
+    StatusWaitingDownload => En: "waiting for the download to start"     , ZhCn: "等待下载开始";
+    StatusWaitingUpload   => En: "waiting for the upload to start"       , ZhCn: "等待上传开始";
+    StatusWaitingBoth     => En: "waiting for the transfer to start"     , ZhCn: "等待传输开始";
     // The banner reads "{name} downloading finishes", so the gerund is bare
     // there; standing alone as a status it needs its own phrasing.
     StatusDownloading    => En: "downloading"                               , ZhCn: "正在下载";

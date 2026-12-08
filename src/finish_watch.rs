@@ -58,32 +58,6 @@ impl Transfer {
         }
     }
 
-    /// "the download", as in "waiting for the download to start".
-    ///
-    /// Only the status line uses it, and that renders in a language picked per
-    /// call, so there is no current-language shorthand.
-    pub fn noun_in(self, lang: Lang) -> &'static str {
-        match self {
-            Transfer::Download => Tr::NounDownload.text_in(lang),
-            Transfer::Upload => Tr::NounUpload.text_in(lang),
-            Transfer::Both => Tr::NounTransfer.text_in(lang),
-        }
-    }
-
-    /// "downloading", as in "finishes downloading".
-    pub fn gerund(self) -> &'static str {
-        self.gerund_in(Lang::current())
-    }
-
-    /// [`Self::gerund`] in an explicit language.
-    pub fn gerund_in(self, lang: Lang) -> &'static str {
-        match self {
-            Transfer::Download => Tr::GerundDownload.text_in(lang),
-            Transfer::Upload => Tr::GerundUpload.text_in(lang),
-            Transfer::Both => Tr::GerundTransfer.text_in(lang),
-        }
-    }
-
     /// The rate to feed the watch from a process's two rates. For `Both` it
     /// is the larger one, so either direction keeps the watch active.
     pub fn rate(self, down: u64, up: u64) -> u64 {
@@ -273,13 +247,15 @@ impl FinishWatch {
     /// the process-wide setting.
     pub fn status_in(&self, now: Instant, lang: Lang) -> String {
         match self.phase {
-            Phase::Waiting { .. } => {
-                trf!(
-                    StatusWaiting,
-                    lang: lang,
-                    noun = self.config.transfer.noun_in(lang)
-                )
+            // One full sentence per direction: a language may need a
+            // different article or preposition for each, which a {noun}
+            // placeholder cannot express.
+            Phase::Waiting { .. } => match self.config.transfer {
+                Transfer::Download => Tr::StatusWaitingDownload.text_in(lang),
+                Transfer::Upload => Tr::StatusWaitingUpload.text_in(lang),
+                Transfer::Both => Tr::StatusWaitingBoth.text_in(lang),
             }
+            .to_string(),
             Phase::Active => match self.config.transfer {
                 Transfer::Download => Tr::StatusDownloading.text_in(lang),
                 Transfer::Upload => Tr::StatusUploading.text_in(lang),

@@ -2021,13 +2021,37 @@ impl ThrottleApp {
                 let Some(watch) = &self.finish_watch else {
                     return;
                 };
-                let text = egui::RichText::new(trf!(
-                    FinishBanner,
-                    name = watch.name,
-                    gerund = watch.config.transfer.gerund(),
-                    action = watch.config.action.label(),
-                    time = watch.status(now)
-                ))
+                // One full sentence per direction: the gerund is inside the
+                // sentence and a language may need to inflect it.
+                let status = watch.status(now);
+                let action = watch.config.action.label();
+                let name = &watch.name;
+                let text = egui::RichText::new(match watch.config.transfer {
+                    Transfer::Download => {
+                        trf!(
+                            FinishBannerDownload,
+                            action = action,
+                            name = name,
+                            status = status
+                        )
+                    }
+                    Transfer::Upload => {
+                        trf!(
+                            FinishBannerUpload,
+                            action = action,
+                            name = name,
+                            status = status
+                        )
+                    }
+                    Transfer::Both => {
+                        trf!(
+                            FinishBannerBoth,
+                            action = action,
+                            name = name,
+                            status = status
+                        )
+                    }
+                })
                 .strong();
                 let counting = watch.countdown_left(now).is_some();
                 ui.label(if counting {
@@ -2083,16 +2107,17 @@ impl ThrottleApp {
             return;
         };
 
-        let dir_label = match modal.direction {
-            Direction::Down => tr!(LimitDirDownload),
-            Direction::Up => tr!(LimitDirUpload),
-        };
-
         let mut open = true;
         let mut apply = false;
         let mut cancel = false;
 
-        egui::Window::new(trf!(LimitTitle, dir = dir_label))
+        // One full sentence per direction: the direction sits inside the
+        // sentence, and a language may need to inflect it.
+        let title = match modal.direction {
+            Direction::Down => tr!(LimitTitleDownload),
+            Direction::Up => tr!(LimitTitleUpload),
+        };
+        egui::Window::new(title)
             .id(egui::Id::new("limit_modal_window"))
             .collapsible(false)
             .resizable(false)
