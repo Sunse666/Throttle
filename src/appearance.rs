@@ -116,10 +116,6 @@ pub struct Appearance {
     pub button_frames: bool,
     /// Font family for the whole UI.
     pub font: Font,
-    /// Interface language, as an `i18n::Lang` id or `system` to follow
-    /// Windows. Missing in files from older builds, so it defaults to
-    /// following the system.
-    pub language: String,
     /// Draw the rate and total columns in the monospace font.
     pub numbers_monospace: bool,
     /// Custom accents; `None` uses the theme's.
@@ -136,7 +132,6 @@ impl Default for Appearance {
             stripes: true,
             button_frames: true,
             font: Font::Default,
-            language: "system".to_string(),
             numbers_monospace: false,
             accent_override: None,
         }
@@ -158,10 +153,6 @@ impl Appearance {
 /// Apply `a` on top of the current visuals of both egui themes and set the
 /// zoom factor. With `Appearance::default()` this changes nothing.
 pub fn apply(ctx: &egui::Context, a: &Appearance) {
-    // The language is a process-wide setting, not a per-context one; applying
-    // it here keeps it in step with every other appearance change.
-    crate::i18n::apply_stored(&a.language);
-
     // `theme::apply` resets the visuals but not the spacing, so `Normal`
     // writes egui's stock spacing back. When nothing was changed before,
     // that rewrites the same values and stays a no-op.

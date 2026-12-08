@@ -296,6 +296,30 @@ mod tests {
         assert!(crate::i18n::Lang::from_id(&back.language) == Some(crate::i18n::Lang::ZhCn));
     }
 
+    /// The language is a setting of its own, not part of the appearance: it has
+    /// to survive a round trip through `settings.json` on its own, and a default
+    /// `Appearance` must not be able to override it.
+    #[test]
+    fn the_language_is_its_own_setting() {
+        let settings = Settings {
+            language: "zh-CN".to_string(),
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.language, "zh-CN");
+        // A default appearance carries no language of its own to override it with.
+        assert_eq!(back.appearance, Appearance::default());
+    }
+
+    /// A file written before the language existed follows Windows.
+    #[test]
+    fn a_file_without_a_language_follows_windows() {
+        let back: Settings = serde_json::from_str("{\"theme\": \"nord\"}").unwrap();
+        assert_eq!(back.language, "system");
+        assert_eq!(crate::i18n::Lang::from_id(&back.language), None);
+    }
+
     #[test]
     fn view_defaults_show_everything() {
         let v = View::default();

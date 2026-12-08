@@ -481,6 +481,9 @@ impl ThrottleApp {
         // window arrives here. The tray menu caches its rendered labels and
         // would otherwise keep showing the old language until a rule changed.
         let before = crate::i18n::Lang::current();
+        // The language lives in `Settings`, not in the appearance, so it is
+        // applied here for every restyle rather than inside `appearance::apply`.
+        crate::i18n::apply_stored(&self.settings.language);
         let mut accents = theme::apply(ctx, &self.settings.theme, &self.custom_palettes);
         // Always after `theme::apply`, which resets both stock visuals.
         appearance::apply(ctx, &self.settings.appearance);
@@ -492,9 +495,23 @@ impl ThrottleApp {
         if icon_changed {
             self.refresh_tray_icon();
         }
+        // The tray menu caches its rendered labels and tooltip, so a language
+        // change has to rebuild it. Clearing the cache is not enough: with no
+        // rules (the default) the cached list is empty either way, and
+        // `refresh_tray` only rebuilds when the list differs.
         if crate::i18n::Lang::current() != before {
             self.tray_rules.clear();
             self.tray_tooltip.clear();
+            if let Some(tray) = &self.tray {
+                let rules = tray::rules(&self.last_snapshot);
+                tray.set_menu(Some(Box::new(tray::menu(&rules))));
+                self.tray_rules = rules;
+                let tooltip = tray::tooltip(&self.last_snapshot);
+                if let Err(e) = tray.set_tooltip(Some(&tooltip)) {
+                    tracing::warn!("failed to update the tray tooltip: {e}");
+                }
+                self.tray_tooltip = tooltip;
+            }
         }
     }
 
